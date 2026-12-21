@@ -1,0 +1,61 @@
+{
+  "name": "orpheus",
+  "version": "0.4.0",
+  "description": "Orpheus - a local music player",
+  "author": "Orpheus",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "dist:plain": "electron-builder --win -c.win.signAndEditExecutable=false"
+  },
+  "dependencies": {
+    "@fontsource-variable/cinzel": "^5.2.0",
+    "@fontsource-variable/cormorant": "^5.2.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource-variable/manrope": "^5.2.0",
+    "@fontsource-variable/orbitron": "^5.2.0",
+    "@fontsource-variable/outfit": "^5.2.0",
+    "@fontsource-variable/playfair-display": "^5.2.0",
+    "@fontsource-variable/space-grotesk": "^5.2.0",
+    "music-metadata": "^10.6.0",
+    "node-taglib-sharp": "^6.0.3"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.orpheus.player",
+    "productName": "Orpheus",
+    "directories": { "output": "dist" },
+    "files": [
+      "*.js",
+      "*.html",
+      "*.css",
+      "build/icon.ico",
+      "build/logo.png",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "shortcutName": "Orpheus",
+      "artifactName": "Orpheus-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Orpheus-Portable-${version}.${ext}"
+    }
+  }
+}

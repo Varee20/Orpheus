@@ -1,0 +1,12 @@
+# Big folders that should never go on GitHub.
+# node_modules: anyone can recreate it with "npm install"
+# dist: the built .exe files (too big for git, put them in GitHub Releases instead)
+# _trash: old leftovers
+node_modules/
+dist/
+_trash/
+
+# Windows / editor junk
+Thumbs.db
+desktop.ini
+*.log

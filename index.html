@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src file:; img-src 'self' data:; style-src 'self'; font-src 'self' data:; script-src 'self'">
+  <title>Orpheus</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside id="side">
+    <div class="brand">
+      <div class="logo"><img src="build/logo.png" alt="" data-logo></div>
+      <div><h1>Orpheus</h1><div class="tag">Music player</div></div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <div id="navFoot"></div>
+      <button id="addFolder" class="btn outline"><span data-ico="folder"></span>Add music folder</button>
+    </div>
+  </aside>
+  <main id="main" data-view="list">
+    <header id="head"></header>
+    <div class="searchbar">
+      <span data-ico="search"></span>
+      <input id="search" type="text" placeholder="Search songs, artists, albums…" autocomplete="off" spellcheck="false">
+      <span id="searchCount" class="count"></span>
+      <button id="searchClear" class="ib" title="Clear (Esc)" data-ico="x" hidden></button>
+      <kbd>Ctrl F</kbd>
+    </div>
+    <div class="row cols"><span></span><span>Title</span><span>Artist</span><span>Album</span><span></span><span></span><span></span></div>
+    <div id="list"></div>
+    <div id="settings"></div>
+  </main>
+  <aside id="right" hidden>
+    <div class="tabs">
+      <button class="tab on" data-tab="now">Now playing</button>
+      <button class="tab" data-tab="lyrics">Lyrics</button>
+    </div>
+    <section class="pane" id="pane-now">
+      <div class="disc-wrap"><div class="disc"><div class="label" id="discLabel"></div></div></div>
+      <h3 id="dTitle">Nothing playing</h3>
+      <p id="dArtist">Pick a song to begin</p>
+      <dl class="info" id="dInfo"></dl>
+      <div class="pane-btns">
+        <button id="widgetBtn" class="btn outline small"></button>
+        <button id="editTags" class="btn outline small"><span data-ico="pencil"></span>Edit tags</button>
+      </div>
+    </section>
+    <section class="pane" id="pane-lyrics" hidden>
+      <div class="lyr-head"><span class="badge" id="lyrSrc">Lyrics</span><button id="lyrEdit" class="btn outline small"></button></div>
+      <pre id="lyricsText" class="none">Play a song to see its lyrics.</pre>
+      <div id="lyrEditor" hidden>
+        <textarea id="lyrArea" placeholder="Type or paste the lyrics here"></textarea>
+        <div class="row-btns">
+          <button id="lyrSave" class="btn fill small">Save</button>
+          <button id="lyrCancel" class="btn outline small">Cancel</button>
+          <button id="lyrDelete" class="btn danger small">Remove my lyrics</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+  <footer id="bar">
+    <div class="np">
+      <div class="art" data-ico="disc"></div>
+      <div class="np-text"><div id="npTitle" class="t">Nothing playing</div><div id="npMeta" class="m">Pick a song to begin</div></div>
+    </div>
+    <div class="mid">
+      <div class="ctl">
+        <button id="shuffleBtn" class="ib" title="Shuffle (S)" data-ico="shuffle"></button>
+        <button id="prev" class="ib" title="Previous (Shift+Left)" data-ico="prev" data-fill></button>
+        <button id="play" class="pbtn" title="Play / pause (Space)" data-ico="play" data-fill></button>
+        <button id="next" class="ib" title="Next (Shift+Right)" data-ico="next" data-fill></button>
+        <button id="repeatBtn" class="ib" title="Repeat (R)" data-ico="repeat"></button>
+      </div>
+      <div class="seek"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="dur">0:00</span></div>
+    </div>
+    <div class="right">
+      <button id="muteBtn" class="ib" title="Mute (M)" data-ico="volume"></button>
+      <input type="range" id="vol" min="0" max="100" value="80">
+      <button id="discBtn" class="ib" title="Now playing (I)" data-ico="disc"></button>
+      <button id="lyricsBtn" class="ib" title="Lyrics (Y)" data-ico="lyrics"></button>
+    </div>
+  </footer>
+  <audio id="audio"></audio>
+  <script src="icons.js"></script>
+  <script src="settings.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
