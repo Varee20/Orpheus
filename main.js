@@ -12,6 +12,8 @@ const loadMM = async () => (mm ||= await import('music-metadata'));
 let mainWin = null;
 let widgetWin = null;
 let isPlaying = false;
+// Windows reads .ico for window and taskbar icons, Linux wants a .png
+const APP_ICON = path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'logo.png');
 
 const dataFile = () => path.join(app.getPath('userData'), 'orpheus.json');
 async function readData() {
@@ -259,7 +261,7 @@ async function openWidget() {
     resizable: false, maximizable: false, fullscreenable: false,
     minimizable: true, skipTaskbar: false,
     alwaysOnTop: p.onTop, backgroundColor: '#0c0b09', title: 'Orpheus',
-    icon: path.join(__dirname, 'build', 'icon.ico'),
+    icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'widget-preload.js') },
   };
   if (Number.isFinite(p.x) && Number.isFinite(p.y)) { opts.x = p.x; opts.y = p.y; }
@@ -319,7 +321,7 @@ app.whenReady().then(() => {
   mainWin = new BrowserWindow({
     width: 1280, height: 780, minWidth: 900, minHeight: 560,
     backgroundColor: '#0c0b09', autoHideMenuBar: true,
-    icon: path.join(__dirname, 'build', 'icon.ico'),
+    icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   mainWin.loadFile('index.html');

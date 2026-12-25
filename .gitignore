@@ -5,6 +5,8 @@
 node_modules/
 dist/
 _trash/
+mobile/android/
+mobile/www/
 
 # Windows / editor junk
 Thumbs.db

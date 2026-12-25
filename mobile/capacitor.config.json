@@ -1,0 +1,6 @@
+{
+  "appId": "com.orpheus.player",
+  "appName": "Orpheus",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0c0b09" }
+}

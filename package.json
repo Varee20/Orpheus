@@ -2,7 +2,8 @@
   "name": "orpheus",
   "version": "0.4.0",
   "description": "Orpheus - a local music player",
-  "author": "Orpheus",
+  "author": { "name": "Orpheus", "email": "orpheus@users.noreply.github.com" },
+  "homepage": "https://github.com",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -43,6 +44,13 @@
         { "target": "nsis", "arch": ["x64"] },
         { "target": "portable", "arch": ["x64"] }
       ]
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Audio",
+      "synopsis": "A local music player",
+      "icon": "build/icon-512.png",
+      "artifactName": "Orpheus-${version}-linux.${ext}"
     },
     "nsis": {
       "oneClick": false,
