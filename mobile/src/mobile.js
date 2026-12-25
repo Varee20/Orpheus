@@ -24,10 +24,40 @@ const artistOf = (s) => s.artist || 'Unknown artist';
 const norm = (t) => t.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u065f\u0640]/g, '')
   .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه').replace(/\u200c/g, ' ');
 
+// Extra icons for the phone layout
+const PATHS = {
+  search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5', menu: 'M7 7h.01M17 7h.01M7 17h.01M17 17h.01', back: 'M15 5l-7 7 7 7',
+  plus: 'M12 5v14M5 12h14', queue: 'M4 6h16M4 11h9M4 16h9M16 12v8l5-4z', words: 'M4 5h16v14H4zM8 10h8M8 14h5',
+  person: 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c1-8 13-8 14 0', clock: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2',
+  phones: 'M4 18v-6a8 8 0 0116 0v6M4 14h3v6H4zM17 14h3v6h-3z'
+};
+const icon = (name) => el('span', { className: 'ico', innerHTML: '<svg viewBox="0 0 24 24"><path d="' + PATHS[name] + '"/></svg>' });
+const plays = load('plays', {});
+const covers = new Map();
+const AUTO = { recent: ['Recently added', 'clock'], most: ['Most played', 'phones'], fav: ['Favorites', 'heart'] };
+const isList = () => tab === 'lists' && Object.hasOwn(lists, openList);
+const byPaths = (paths) => paths.map((p) => songs.find((s) => s.path === p)).filter(Boolean);
+
+function collection(id) {
+  if (id === 'recent') return [...songs].sort((a, b) => b.added - a.added).slice(0, 50);
+  if (id === 'most') return songs.filter((s) => plays[s.path]).sort((a, b) => plays[b.path] - plays[a.path]).slice(0, 250);
+  return songs.filter((s) => liked.has(s.path));
+}
+
+// Sets an <img> to the song's cover, or the logo
+async function cover(img, s) {
+  img.src = 'build/logo.png';
+  if (!s) return;
+  if (!covers.has(s.path)) covers.set(s.path, MusicLibrary.art({ path: s.path }).then((r) => r.data));
+  const data = await covers.get(s.path);
+  if (data) img.src = data;
+}
+
 function shown() {
   let list = songs;
-  if (tab === 'liked') list = songs.filter((s) => liked.has(s.path));
-  if (tab === 'lists') list = (lists[openList] || []).map((p) => songs.find((s) => s.path === p)).filter(Boolean);
+  if (tab === 'artists') list = songs.filter((s) => artistOf(s) === openList);
+  if (tab === 'lists') list = isList() ? byPaths(lists[openList]) : collection(openList.slice(1));
+  if (tab === 'songs' && opts.sort && opts.sort !== 'title') list = [...list].sort(opts.sort === 'added' ? (a, b) => b.added - a.added : (a, b) => artistOf(a).localeCompare(artistOf(b)));
   const words = norm($('search').value).split(/\s+/).filter(Boolean);
   if (!words.length) return list;
   // title matches rank first
@@ -38,20 +68,20 @@ function shown() {
 function render() {
   const view = $('view');
   view.replaceChildren();
-  $('heading').textContent = tab === 'lists' && openList ? openList : { songs: 'Songs', liked: 'Liked', lists: 'Playlists', settings: 'Settings' }[tab];
-  $('search').hidden = tab === 'settings' || (tab === 'lists' && !openList);
+  $('heading').textContent = openList ? (openList[0] === '\0' ? AUTO[openList.slice(1)][0] : openList) : { songs: 'Songs', artists: 'Artists', lists: 'Playlists', settings: 'Settings' }[tab];
   [...$('tabs').children].forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab === 'settings') return settings(view);
   if (!granted) return view.append(el('p', { className: 'empty' }, 'Orpheus needs permission to read the music on this phone.'), button('Allow access', allow, 'big'));
   if (tab === 'lists' && !openList) return playlists(view);
-  if (openList && tab === 'lists') view.append(button('Delete playlist', () => { if (confirm('Delete ' + openList + '?')) { delete lists[openList]; save('lists', lists); openList = null; render(); } }, 'icon'));
+  if (tab === 'artists' && !openList) return artists(view);
+  if (isList()) view.append(button('Delete playlist', () => { if (confirm('Delete ' + openList + '?')) { delete lists[openList]; save('lists', lists); openList = null; render(); } }, 'icon'));
   const list = shown();
   if (!list.length) view.append(el('p', { className: 'empty' }, 'No songs here yet.'));
   for (const s of list.slice(0, limit)) {
-    const row = el('div', { className: 'song' + (s === current ? ' playing' : '') },
+    const row = el('div', { className: 'item' + (s === current ? ' playing' : '') },
       button(el('span', {}, el('b', { dir: 'auto' }, s.title), el('small', { dir: 'auto' }, artistOf(s))), () => { queue = list; play(s); }),
       button(ico('heart'), () => like(s), 'icon' + (liked.has(s.path) ? ' on' : '')));
-    if (tab === 'lists') row.append(button(ico('x'), () => { lists[openList] = lists[openList].filter((p) => p !== s.path); save('lists', lists); render(); }, 'icon'));
+    if (isList()) row.append(button(ico('x'), () => { lists[openList] = lists[openList].filter((p) => p !== s.path); save('lists', lists); render(); }, 'icon'));
     view.append(row);
   }
   if (list.length > limit) view.append(button('Show more', () => { const y = view.scrollTop; limit += 150; render(); view.scrollTop = y; }, 'big'));
@@ -64,9 +94,32 @@ function newList() {
 }
 
 function playlists(view) {
-  view.append(button('New playlist', () => { newList(); render(); }, 'big'));
+  for (const [id, [label, mark]] of Object.entries(AUTO)) {
+    const m = mark === 'heart' ? ico('heart') : icon(mark);
+    view.append(group(el('span', { className: 'mark' }, m), label, collection(id).length, '\0' + id));
+  }
+  view.append(el('h3', {}, 'Playlists', button('+ Create new', () => { newList(); render(); })));
   for (const name of Object.keys(lists)) {
-    view.append(el('div', { className: 'item' }, button(el('b', { dir: 'auto' }, name + ' (' + lists[name].length + ')'), () => { openList = name; limit = 150; render(); })));
+    const img = el('img', { className: 'mark' });
+    cover(img, byPaths(lists[name])[0]);
+    view.append(group(img, name, lists[name].length, name));
+  }
+}
+
+function group(mark, label, count, id) {
+  const b = button(el('span', {}, el('b', { dir: 'auto' }, label), el('small', {}, count + ' songs')), () => { openList = id; limit = 150; render(); });
+  if (mark) b.prepend(mark);
+  return el('div', { className: 'item' }, b);
+}
+
+// Same row as group(), with its picture in front
+function artists(view) {
+  const all = new Map();
+  for (const s of songs) all.set(artistOf(s), (all.get(artistOf(s)) || 0) + 1);
+  for (const [name, count] of [...all].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const row = group(null, name, count, name);
+    row.firstChild.prepend(el('span', { className: 'mark' }, icon('person')));
+    view.append(row);
   }
 }
 
@@ -75,7 +128,7 @@ function applyOpts() {
   s.setProperty('--ui', '"' + opts.ui + '"');
   s.setProperty('--head', '"' + opts.head + '"');
   s.fontSize = opts.size + 'px';
-  document.body.classList.toggle('spin', opts.spin);
+  document.body.classList.toggle('spin', !!opts.disc);
   document.body.classList.toggle('fx', opts.fx);
   save('opts', opts);
 }
@@ -125,7 +178,7 @@ function settings(view) {
   pick(text, 'Text size', opts.size, [[14, 'Small'], [16, 'Normal'], [18, 'Large'], [20, 'Extra large']], set('size'));
 
   const more = card('Effects and library');
-  pick(more, 'Spinning disc', opts.spin, [[true, 'On'], [false, 'Off']], set('spin'));
+  pick(more, 'Cover style', !!opts.disc, [[false, 'Square cover'], [true, 'Spinning disc']], set('disc'));
   pick(more, 'Background glow', opts.fx, [[true, 'On'], [false, 'Off']], set('fx'));
   pick(more, 'Skip audio shorter than', opts.min, [[0, 'Keep everything'], [10, '10 seconds'], [30, '30 seconds'], [60, '1 minute']], (v) => { set('min')(v); scan(); });
   more.append(button('Rescan phone', scan, 'big'));
@@ -155,14 +208,16 @@ async function play(s) {
   $('mArtist').textContent = $('artist').textContent = artistOf(s);
   $('lyrics').value = lyrics[s.path] || '';
   $('mini').hidden = false;
-  $('art').src = 'build/logo.png';
+  plays[s.path] = (plays[s.path] || 0) + 1;
+  save('plays', plays);
   render();
   controls();
   closed = false;
   audio.play().catch(() => {});
   sync();
-  const pic = await MusicLibrary.art({ path: s.path });
-  if (pic.data && current === s) $('art').src = pic.data;
+  cover($('thumb'), s);
+  await cover($('art'), s);
+  if (current === s) $('bg').style.backgroundImage = 'url("' + $('art').src + '")';
 }
 
 function step(dir, ended) {
@@ -182,15 +237,15 @@ function toggle() {
 function controls() {
   const flip = (key, value) => () => { opts[key] = value; save('opts', opts); controls(); sync(); };
   const nextRepeat = { off: 'all', all: 'one', one: 'off' }[opts.repeat];
-  const icon = () => ico(audio.paused ? 'play' : 'pause');
+  const playIcon = () => ico(audio.paused ? 'play' : 'pause');
   $('controls').replaceChildren(
     button(ico('shuffle'), flip('shuffle', !opts.shuffle), 'icon' + (opts.shuffle ? ' on' : '')),
     button(ico('prev'), () => step(-1), 'icon'),
-    button(icon(), toggle, 'main'),
+    button(playIcon(), toggle, 'main'),
     button(ico('next'), () => step(1), 'icon'),
-    button(ico(opts.repeat === 'one' ? 'repeat1' : 'repeat'), flip('repeat', nextRepeat), 'icon' + (opts.repeat !== 'off' ? ' on' : '')),
-    button(ico('heart'), () => like(current), 'icon' + (liked.has(current.path) ? ' on' : '')));
-  $('mPlay').replaceChildren(icon());
+    button(ico(opts.repeat === 'one' ? 'repeat1' : 'repeat'), flip('repeat', nextRepeat), 'icon' + (opts.repeat !== 'off' ? ' on' : '')));
+  $('extras').replaceChildren(button(icon('plus'), addToList), button(ico('heart'), () => like(current), liked.has(current.path) ? 'on' : ''), button(icon('queue'), showQueue));
+  $('mPlay').replaceChildren(playIcon());
 }
 
 function addToList() {
@@ -224,8 +279,13 @@ async function allow() {
   scan();
 }
 
-for (const [id, label, icon] of [['songs', 'Songs', 'music'], ['liked', 'Liked', 'heart'], ['lists', 'Playlists', 'playlist'], ['settings', 'Settings', 'settings']]) {
-  const b = button(ico(icon), () => { tab = id; openList = null; limit = 150; $('search').value = ''; render(); });
+function go(id) { tab = id; openList = null; limit = 150; $('search').value = ''; $('search').hidden = true; render(); }
+function showQueue() {
+  const next = queue.slice(queue.indexOf(current), queue.indexOf(current) + 100);
+  choose('Up next', current.path, next.map((s) => [s.path, s.title]), (p) => play(next.find((s) => s.path === p)));
+}
+for (const [id, label, mark] of [['songs', 'Songs', ico('music')], ['artists', 'Artists', icon('person')], ['lists', 'Playlists', ico('playlist')]]) {
+  const b = button(mark, () => go(id));
   b.dataset.tab = id;
   b.append(label);
   $('tabs').append(b);
@@ -235,12 +295,34 @@ $('open').onclick = () => { $('sheet').hidden = false; };
 $('close').onclick = () => { $('sheet').hidden = true; };
 $('mPlay').onclick = toggle;
 $('lyrics').oninput = (e) => { lyrics[current.path] = e.target.value; save('lyrics', lyrics); };
-$('addTo').onclick = addToList;
+$('find').append(icon('search'));
+$('menu').append(icon('menu'));
+$('close').append(icon('back'));
+$('words').append(icon('words'));
+$('mPrev').append(ico('prev'));
+$('mNext').append(ico('next'));
+$('mQueue').append(icon('queue'));
+$('lyrics').hidden = true;
+$('mPrev').onclick = () => step(-1);
+$('mNext').onclick = () => step(1);
+$('mQueue').onclick = showQueue;
+$('words').onclick = () => { $('lyrics').hidden = !$('lyrics').hidden; if (!$('lyrics').hidden) $('lyrics').scrollIntoView({ behavior: 'smooth' }); };
+$('find').onclick = () => {
+  if (tab === 'settings' || (tab !== 'songs' && !openList)) go('songs');
+  $('search').hidden = false;
+  $('search').focus();
+};
+$('menu').onclick = () => choose('Other', null, [['sort', 'Sort songs by'], ['settings', 'Themes and settings'], ['scan', 'Rescan phone']], (v) => {
+  if (v === 'settings') go('settings');
+  if (v === 'scan') scan();
+  if (v === 'sort') choose('Sort songs by', opts.sort || 'title', [['title', 'Title'], ['artist', 'Artist'], ['added', 'Recently added']], (s) => { opts.sort = s; save('opts', opts); go('songs'); });
+});
 $('seek').oninput = (e) => { if (audio.duration) audio.currentTime = (e.target.value / 1000) * audio.duration; };
 audio.ontimeupdate = () => {
   $('now').textContent = time(audio.currentTime);
   $('total').textContent = time(audio.duration);
   $('seek').value = (audio.currentTime / audio.duration) * 1000 || 0;
+  $('ring').style.setProperty('--p', (audio.currentTime / audio.duration) * 100 || 0);
 };
 audio.onplay = audio.onpause = () => { document.body.classList.toggle('on-air', !audio.paused); if (current) controls(); };
 audio.onended = () => step(1, true);

@@ -90,7 +90,8 @@ public class MusicLibraryPlugin extends Plugin {
                     MediaStore.Audio.Media.DURATION,
                     MediaStore.Audio.Media.DATA,
                     MediaStore.Audio.Media.YEAR,
-                    MediaStore.Audio.Media.TRACK
+                    MediaStore.Audio.Media.TRACK,
+                    MediaStore.Audio.Media.DATE_ADDED
                 };
                 // every audio file (music, podcasts, recordings, audiobooks), but not ringtones, alarms or notification sounds
                 String sel = MediaStore.Audio.Media.IS_RINGTONE + "=0 AND "
@@ -115,6 +116,7 @@ public class MusicLibraryPlugin extends Plugin {
                         o.put("path", path);
                         o.put("year", c.getInt(6));
                         o.put("track", c.getInt(7) % 1000); // Android stores disc*1000+track
+                        o.put("added", c.getLong(8));
                         songs.put(o);
                     }
                 }
