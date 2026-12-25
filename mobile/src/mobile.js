@@ -80,26 +80,63 @@ function applyOpts() {
   save('opts', opts);
 }
 
+// Our own dropdown, so it follows the theme instead of looking like Android's
+function choose(title, value, choices, onpick, isFont) {
+  const close = () => { $('picker').hidden = true; };
+  $('picker').replaceChildren(el('div', {}, el('h2', {}, title), ...choices.map(([v, t]) => {
+    const b = button(t, () => { close(); onpick(v); }, 'choice' + (v === value ? ' on' : ''));
+    if (isFont) b.style.fontFamily = '"' + v + '"';
+    return b;
+  })));
+  $('picker').onclick = (e) => { if (e.target === $('picker')) close(); };
+  $('picker').hidden = false;
+}
+
+const FONTS = ['Manrope', 'Inter', 'Outfit', 'Space Grotesk', 'Vazirmatn', 'Montserrat', 'Rubik', 'Nunito', 'Quicksand', 'Raleway'];
+const HEADS = ['Cinzel', 'Playfair Display', 'Cormorant', 'Orbitron', 'Lora', 'Oswald', 'Montserrat', 'Vazirmatn'];
+
 function settings(view) {
-  const pick = (label, value, choices, onpick) => {
-    const sel = el('select', {}, ...choices.map(([v, t]) => el('option', { value: v }, t)));
-    sel.value = value;
-    sel.onchange = () => onpick(sel.value);
-    view.append(el('label', {}, label, sel));
+  const card = (name) => { const c = el('div', { className: 'card' }, el('h3', {}, name)); view.append(c); return c; };
+  const pick = (box, label, value, choices, onpick, isFont) => {
+    const current = (choices.find(([v]) => v === value) || choices[0])[1];
+    box.append(button(el('span', {}, el('small', {}, label), el('b', {}, current)), () => choose(label, value, choices, onpick, isFont), 'setting'));
   };
   const same = (names) => names.map((n) => [n, n]);
-  const set = (key) => (v) => { opts[key] = v; applyOpts(); };
-  pick('Theme', getTheme().id, [...ORDER.map((id) => [id, THEMES[id].label]), ['custom', 'Custom colour']], (id) => { applyTheme(id); render(); });
-  const colour = el('input', { type: 'color', value: getTheme().custom, className: 'field' });
+  const set = (key) => (v) => { opts[key] = v; applyOpts(); render(); };
+
+  const look = card('Theme');
+  const grid = el('div', { className: 'themes' });
+  for (const id of [...ORDER, 'custom']) {
+    const v = themeVars(id, getTheme().custom);
+    const swatch = el('i', {});
+    swatch.style.background = gradOf(v.g);
+    const b = button(el('span', {}, swatch, el('small', {}, id === 'custom' ? 'Custom' : THEMES[id].label)),
+      () => { applyTheme(id); render(); }, 'theme' + (getTheme().id === id ? ' on' : ''));
+    b.style.background = v.bg;
+    grid.append(b);
+  }
+  const colour = el('input', { type: 'color', value: getTheme().custom });
   colour.onchange = () => { applyTheme('custom', colour.value); render(); };
-  view.append(el('label', {}, 'Custom colour', colour));
-  pick('Font', opts.ui, same(['Manrope', 'Inter', 'Outfit', 'Space Grotesk']), set('ui'));
-  pick('Heading font', opts.head, same(['Cinzel', 'Playfair Display', 'Cormorant', 'Orbitron']), set('head'));
-  pick('Text size', opts.size, [[14, 'Small'], [16, 'Normal'], [18, 'Large'], [20, 'Extra large']], (v) => set('size')(+v));
-  pick('Spinning disc', opts.spin, [[true, 'On'], [false, 'Off']], (v) => set('spin')(v === 'true'));
-  pick('Background glow', opts.fx, [[true, 'On'], [false, 'Off']], (v) => set('fx')(v === 'true'));
-  pick('Skip audio shorter than', opts.min, [[0, 'Keep everything'], [10, '10 seconds'], [30, '30 seconds'], [60, '1 minute']], (v) => { set('min')(+v); scan(); });
-  view.append(button('Rescan phone', scan, 'big'));
+  look.append(grid, el('label', {}, 'Custom colour ', colour));
+
+  const text = card('Text');
+  pick(text, 'Font', opts.ui, same(FONTS), set('ui'), true);
+  pick(text, 'Heading font', opts.head, same(HEADS), set('head'), true);
+  pick(text, 'Text size', opts.size, [[14, 'Small'], [16, 'Normal'], [18, 'Large'], [20, 'Extra large']], set('size'));
+
+  const more = card('Effects and library');
+  pick(more, 'Spinning disc', opts.spin, [[true, 'On'], [false, 'Off']], set('spin'));
+  pick(more, 'Background glow', opts.fx, [[true, 'On'], [false, 'Off']], set('fx'));
+  pick(more, 'Skip audio shorter than', opts.min, [[0, 'Keep everything'], [10, '10 seconds'], [30, '30 seconds'], [60, '1 minute']], (v) => { set('min')(v); scan(); });
+  more.append(button('Rescan phone', scan, 'big'));
+}
+
+// Tells Android what is playing, for the media notification and lock screen
+let closed = true;
+function sync() {
+  if (!current || closed) return;
+  MusicLibrary.playbackState({ title: current.title, artist: artistOf(current), path: current.path,
+    duration: audio.duration || current.duration, position: audio.currentTime, playing: !audio.paused, shuffle: opts.shuffle });
 }
 
 function like(s) {
@@ -109,7 +146,6 @@ function like(s) {
   if (current) controls();
 }
 
-const info = () => ({ title: current.title, artist: artistOf(current) });
 
 async function play(s) {
   current = s;
@@ -122,8 +158,9 @@ async function play(s) {
   $('art').src = 'build/logo.png';
   render();
   controls();
+  closed = false;
   audio.play().catch(() => {});
-  MusicLibrary.playbackStart(info());
+  sync();
   const pic = await MusicLibrary.art({ path: s.path });
   if (pic.data && current === s) $('art').src = pic.data;
 }
@@ -133,17 +170,17 @@ function step(dir, ended) {
   if (ended && opts.repeat === 'one') return play(current);
   let i = queue.indexOf(current) + dir;
   if (opts.shuffle && queue.length > 1) do { i = Math.floor(Math.random() * queue.length); } while (queue[i] === current);
-  else if (ended && opts.repeat === 'off' && i >= queue.length) return MusicLibrary.playbackStop();
+  else if (ended && opts.repeat === 'off' && i >= queue.length) return;
   play(queue[(i + queue.length) % queue.length]);
 }
 
 function toggle() {
-  if (audio.paused) { audio.play(); MusicLibrary.playbackStart(info()); }
-  else { audio.pause(); MusicLibrary.playbackStop(); }
+  if (audio.paused) audio.play();
+  else audio.pause();
 }
 
 function controls() {
-  const flip = (key, value) => () => { opts[key] = value; save('opts', opts); controls(); };
+  const flip = (key, value) => () => { opts[key] = value; save('opts', opts); controls(); sync(); };
   const nextRepeat = { off: 'all', all: 'one', one: 'off' }[opts.repeat];
   const icon = () => ico(audio.paused ? 'play' : 'pause');
   $('controls').replaceChildren(
@@ -154,8 +191,15 @@ function controls() {
     button(ico(opts.repeat === 'one' ? 'repeat1' : 'repeat'), flip('repeat', nextRepeat), 'icon' + (opts.repeat !== 'off' ? ' on' : '')),
     button(ico('heart'), () => like(current), 'icon' + (liked.has(current.path) ? ' on' : '')));
   $('mPlay').replaceChildren(icon());
-  $('addTo').replaceChildren(el('option', { value: '' }, 'Add to playlist…'),
-    ...Object.keys(lists).map((n) => el('option', { value: n }, n)), el('option', { value: '\n' }, 'New playlist…'));
+}
+
+function addToList() {
+  const add = (name) => {
+    if (name === '\n') name = newList();
+    if (name && !lists[name].includes(current.path)) { lists[name].push(current.path); save('lists', lists); }
+    render();
+  };
+  choose('Add to playlist', null, [...Object.keys(lists).map((n) => [n, n]), ['\n', 'New playlist…']], add);
 }
 
 async function scan() {
@@ -191,12 +235,7 @@ $('open').onclick = () => { $('sheet').hidden = false; };
 $('close').onclick = () => { $('sheet').hidden = true; };
 $('mPlay').onclick = toggle;
 $('lyrics').oninput = (e) => { lyrics[current.path] = e.target.value; save('lyrics', lyrics); };
-$('addTo').onchange = (e) => {
-  const name = e.target.value === '\n' ? newList() : e.target.value;
-  if (name && !lists[name].includes(current.path)) { lists[name].push(current.path); save('lists', lists); }
-  controls();
-  render();
-};
+$('addTo').onclick = addToList;
 $('seek').oninput = (e) => { if (audio.duration) audio.currentTime = (e.target.value / 1000) * audio.duration; };
 audio.ontimeupdate = () => {
   $('now').textContent = time(audio.currentTime);
@@ -205,9 +244,22 @@ audio.ontimeupdate = () => {
 };
 audio.onplay = audio.onpause = () => { document.body.classList.toggle('on-air', !audio.paused); if (current) controls(); };
 audio.onended = () => step(1, true);
+audio.addEventListener('play', () => { closed = false; sync(); });
+for (const name of ['pause', 'seeked', 'loadedmetadata']) audio.addEventListener(name, sync);
+MusicLibrary.addListener('media', ({ action, seconds }) => {
+  if (!current) return;
+  if (action === 'play') audio.play();
+  if (action === 'pause') audio.pause();
+  if (action === 'next') step(1);
+  if (action === 'prev') step(-1);
+  if (action === 'seek') audio.currentTime = seconds;
+  if (action === 'shuffle') { opts.shuffle = !opts.shuffle; save('opts', opts); controls(); sync(); }
+  if (action === 'close') { closed = true; audio.pause(); MusicLibrary.playbackStop(); }
+});
 
 App.addListener('backButton', () => {
-  if (!$('sheet').hidden) $('sheet').hidden = true;
+  if (!$('picker').hidden) $('picker').hidden = true;
+  else if (!$('sheet').hidden) $('sheet').hidden = true;
   else if (openList) { openList = null; render(); }
   else if (tab !== 'songs') { tab = 'songs'; render(); }
   else App.minimizeApp();

@@ -25,6 +25,16 @@ const css = fs.readFileSync(path.join(root, 'fonts.css'), 'utf8').replace(
     return 'url("fonts/' + name + '")';
   }
 );
-fs.writeFileSync(path.join(www, 'fonts.css'), css);
+// Extra fonts for the phone (Vazirmatn covers Persian)
+let extra = '';
+for (const [id, family] of [['vazirmatn', 'Vazirmatn'], ['montserrat', 'Montserrat'], ['rubik', 'Rubik'], ['nunito', 'Nunito'], ['quicksand', 'Quicksand'], ['raleway', 'Raleway'], ['lora', 'Lora'], ['oswald', 'Oswald']]) {
+  for (const set of id === 'vazirmatn' ? ['latin', 'arabic'] : ['latin']) {
+    const name = id + '-' + set + '-wght-normal.woff2';
+    fs.copyFileSync(path.join(mobile, 'node_modules', '@fontsource-variable', id, 'files', name), path.join(www, 'fonts', name));
+    const range = set === 'arabic' ? 'unicode-range:U+0600-06FF,U+0750-077F,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF;' : id === 'vazirmatn' ? 'unicode-range:U+0000-024F,U+2000-206F;' : '';
+    extra += '@font-face{font-family:"' + family + '";src:url("fonts/' + name + '");font-weight:100 900;' + range + '}\n';
+  }
+}
+fs.writeFileSync(path.join(www, 'fonts.css'), css + extra);
 
 console.log('www/ is ready.');

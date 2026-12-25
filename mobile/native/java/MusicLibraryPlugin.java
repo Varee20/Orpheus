@@ -152,23 +152,34 @@ public class MusicLibraryPlugin extends Plugin {
 
     // ---- background playback service ----
 
+    @Override
+    public void load() {
+        // buttons on the notification / lock screen are passed on to the web app
+        MusicService.controls = (action, seconds) -> {
+            JSObject e = new JSObject();
+            e.put("action", action);
+            e.put("seconds", seconds);
+            notifyListeners("media", e);
+        };
+    }
+
     @PluginMethod
-    public void playbackStart(PluginCall call) {
+    public void playbackState(PluginCall call) {
         try {
             Intent i = new Intent(getContext(), MusicService.class);
             i.putExtra("title", call.getString("title", "Orpheus"));
             i.putExtra("artist", call.getString("artist", ""));
-            if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i);
+            i.putExtra("path", call.getString("path"));
+            i.putExtra("duration", call.getData().optDouble("duration", 0));
+            i.putExtra("position", call.getData().optDouble("position", 0));
+            i.putExtra("playing", call.getData().optBoolean("playing"));
+            i.putExtra("shuffle", call.getData().optBoolean("shuffle"));
+            if (MusicService.instance != null) MusicService.instance.show(i);
+            else if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i);
             else getContext().startService(i);
         } catch (Exception ignored) {
             // Android refused to start it (app not in front). Music still plays, it just may stop in the background.
         }
-        call.resolve();
-    }
-
-    @PluginMethod
-    public void playbackUpdate(PluginCall call) {
-        MusicService.update(getContext(), call.getString("title", "Orpheus"), call.getString("artist", ""));
         call.resolve();
     }
 
