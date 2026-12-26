@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="mobile.css">
 <link rel="stylesheet" href="select.css">
 <link rel="stylesheet" href="anim.css">
+<link rel="stylesheet" href="notes.css">
 <script src="anim.js"></script>
 <script src="theme.js"></script>
 </head>
@@ -33,11 +34,20 @@
   <input id="seek" type="range" min="0" max="1000" value="0">
   <div class="row" id="controls"></div>
   <textarea id="lyrics" dir="auto" rows="12" placeholder="Paste your own lyrics here. They save as you type."></textarea>
+  <pre id="lyricsText" class="none" hidden></pre>
+  <div id="songsheet" hidden>
+    <div class="sh-head"><button class="sh-tab" data-sh="chords">Chords</button><button class="sh-tab" data-sh="notes">Notes</button><button class="sh-tab" data-sh="tabs">Tabs</button></div>
+    <div id="shTools" hidden></div>
+    <div id="shKey" hidden><span>Transpose</span><button id="shDown">−</button><span id="shShift">0</span><button id="shUp">+</button></div>
+    <div id="shBody" class="none"></div>
+  </div>
 </section>
 <div id="picker" hidden></div>
 <audio id="audio"></audio>
 <script src="icons.js"></script>
 <script src="select.js"></script>
 <script src="mobile.js"></script>
+<script src="notes.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('orpheus', {
   save: (state) => ipcRenderer.invoke('state:save', state),
   lyrics: (file) => ipcRenderer.invoke('lyrics:get', file),
   setLyrics: (file, text) => ipcRenderer.invoke('lyrics:set', file, text),
+  sheet: (file) => ipcRenderer.invoke('sheet:get', file),
+  setSheet: (file, sheet) => ipcRenderer.invoke('sheet:set', file, sheet),
   details: (file) => ipcRenderer.invoke('song:details', file),
   tagsRead: (file) => ipcRenderer.invoke('tags:read', file),
   tagsWrite: (file, tags) => ipcRenderer.invoke('tags:write', file, tags),

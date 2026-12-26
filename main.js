@@ -147,6 +147,40 @@ ipcMain.handle('song:details', async (_e, file) => {
   } catch { return null; }
 });
 
+/* ---------- Notes, chords and tabs, one sheet per song ---------- */
+const songLength = async (file) => {
+  try { const m = await loadMM(); return (await m.parseFile(file, { skipCovers: true })).format.duration || 0; }
+  catch { return 0; }
+};
+const exists = (p) => fs.access(p).then(() => true, () => false);
+
+ipcMain.handle('sheet:get', async (_e, file) => {
+  const d = await readData();
+  const sheets = d.sheets || {};
+  if (sheets[file]) return sheets[file];
+  // Renamed or moved file: adopt the sheet of a missing file with the same type and exact length
+  const len = await songLength(file);
+  if (!len) return null;
+  const found = [];
+  for (const [old, s] of Object.entries(sheets)) {
+    if (path.extname(old).toLowerCase() === path.extname(file).toLowerCase() && Math.abs((s.len || 0) - len) < 0.01 && !(await exists(old))) found.push(old);
+  }
+  if (found.length !== 1) return null;
+  sheets[file] = sheets[found[0]];
+  delete sheets[found[0]];
+  await writeData(d);
+  return sheets[file];
+});
+
+ipcMain.handle('sheet:set', async (_e, file, sheet) => {
+  const len = await songLength(file);
+  const d = await readData();
+  d.sheets = d.sheets || {};
+  if (Object.values(sheet).some(Boolean)) d.sheets[file] = { ...sheet, len };
+  else delete d.sheets[file];
+  await writeData(d);
+});
+
 /* ---------- Tag editing (reads and writes the song file itself) ---------- */
 ipcMain.handle('tags:read', async (_e, file) => {
   let f;

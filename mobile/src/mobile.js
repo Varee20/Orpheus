@@ -258,6 +258,7 @@ async function play(s) {
   $('mTitle').textContent = $('title').textContent = s.title;
   $('mArtist').textContent = $('artist').textContent = artistOf(s);
   $('lyrics').value = lyrics[s.path] || '';
+  showLyrics();
   $('mini').hidden = false;
   plays[s.path] = (plays[s.path] || 0) + 1;
   save('plays', plays);
@@ -283,6 +284,19 @@ function step(dir, ended) {
 function toggle() {
   if (audio.paused) audio.play();
   else audio.pause();
+}
+
+// Chords, notes and tabs are saved on the phone, one sheet per song
+const sheets = load('sheets', {});
+window.sheetStore = {
+  sheet: async (path) => sheets[path] || null,
+  setSheet: async (path, sheet) => { sheets[path] = sheet; save('sheets', sheets); }
+};
+// notes.js reads the lyrics from this hidden element
+function showLyrics() {
+  const text = $('lyrics').value;
+  $('lyricsText').className = text ? '' : 'none';
+  $('lyricsText').textContent = text;
 }
 
 function controls() {
@@ -345,7 +359,7 @@ $('search').oninput = () => { limit = 150; render(); };
 $('open').onclick = () => { $('sheet').hidden = false; };
 $('close').onclick = () => { $('sheet').hidden = true; };
 $('mPlay').onclick = toggle;
-$('lyrics').oninput = (e) => { lyrics[current.path] = e.target.value; save('lyrics', lyrics); };
+$('lyrics').oninput = (e) => { lyrics[current.path] = e.target.value; save('lyrics', lyrics); showLyrics(); };
 $('find').append(icon('search'));
 $('menu').append(icon('menu'));
 $('close').append(icon('back'));
@@ -357,7 +371,7 @@ $('lyrics').hidden = true;
 $('mPrev').onclick = () => step(-1);
 $('mNext').onclick = () => step(1);
 $('mQueue').onclick = showQueue;
-$('words').onclick = () => { $('lyrics').hidden = !$('lyrics').hidden; if (!$('lyrics').hidden) $('lyrics').scrollIntoView({ behavior: 'smooth' }); };
+$('words').onclick = () => { $('lyrics').hidden = !$('lyrics').hidden; $('songsheet').hidden = $('lyrics').hidden; if (!$('lyrics').hidden) $('lyrics').scrollIntoView({ behavior: 'smooth' }); };
 $('find').onclick = () => {
   if (tab === 'settings' || (tab !== 'songs' && !openList)) go('songs');
   $('search').hidden = false;

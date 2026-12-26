@@ -28,7 +28,9 @@ const permissions = [
   ['POST_NOTIFICATIONS', ''],
   ['FOREGROUND_SERVICE', ''],
   ['FOREGROUND_SERVICE_MEDIA_PLAYBACK', ''],
-  ['WAKE_LOCK', '']
+  ['WAKE_LOCK', ''],
+  ['RECORD_AUDIO', ''],
+  ['MODIFY_AUDIO_SETTINGS', '']
 ]
   .filter(([name]) => !xml.includes('android.permission.' + name + '"'))
   .map(([name, extra]) => '    <uses-permission android:name="android.permission.' + name + '"' + extra + ' />');

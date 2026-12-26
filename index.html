@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="select.css">
   <link rel="stylesheet" href="anim.css">
+  <link rel="stylesheet" href="notes.css">
   <script src="anim.js"></script>
 </head>
 <body>
@@ -50,6 +51,7 @@
         <button id="widgetBtn" class="btn outline small"></button>
         <button id="editTags" class="btn outline small"><span data-ico="pencil"></span>Edit tags</button>
       </div>
+      <div class="pane-btns"><button id="practiceBtn" class="btn outline small">Practice</button></div>
     </section>
     <section class="pane" id="pane-lyrics" hidden>
       <div class="lyr-head"><span class="badge" id="lyrSrc">Lyrics</span><button id="lyrEdit" class="btn outline small"></button></div>
@@ -64,6 +66,21 @@
       </div>
     </section>
   </aside>
+  <div id="practiceWin" hidden>
+    <div class="pwin">
+      <div class="pwin-head"><h3 id="pwinTitle">Practice</h3><button id="pwinClose" class="btn outline small">Close</button></div>
+      <div id="songsheet">
+        <div class="sh-head">
+          <button class="sh-tab" data-sh="chords">Chords</button>
+          <button class="sh-tab" data-sh="notes">Notes</button>
+          <button class="sh-tab" data-sh="tabs">Tabs</button>
+        </div>
+        <div id="shTools" hidden></div>
+        <div id="shKey" hidden><span>Transpose</span><button id="shDown" class="btn outline small">−</button><span id="shShift">0</span><button id="shUp" class="btn outline small">+</button></div>
+        <div id="shBody" class="none"></div>
+      </div>
+    </div>
+  </div>
   <footer id="bar">
     <div class="np">
       <div class="art" data-ico="disc"></div>
@@ -91,5 +108,7 @@
   <script src="settings.js"></script>
   <script src="select.js"></script>
   <script src="renderer.js"></script>
+  <script src="notes.js"></script>
+  <script src="extras.js"></script>
 </body>
 </html>
