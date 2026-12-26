@@ -58,3 +58,30 @@ body.spin.on-air #art{border-radius:50%;animation:spin 8s linear infinite}
 .theme.on{border:2px solid var(--g2)}
 .theme i{display:block;height:2rem;border-radius:.5rem}
 label{display:block;margin-top:1rem}
+
+/* ---------- Polish ---------- */
+/* bigger, solid four-dot button; header icons sit closer together */
+#menu .ico svg{width:2.1rem;height:2.1rem;fill:currentColor;stroke:none}
+.top{gap:0}
+.top button{padding:.45rem .5rem}
+h1{color:var(--g1);letter-spacing:.03em}
+.item{border-radius:1rem;padding:0 .5rem;margin:0 -.5rem}
+.item:active{background:#8882}
+.item.playing{background:color-mix(in srgb,var(--g2) 18%,transparent)}
+.mark{background:color-mix(in srgb,var(--g2) 16%,transparent);color:var(--g1);box-shadow:0 4px 14px #0005}
+b{font-weight:700}
+small{margin-top:.15rem}
+#mini{margin:0 .6rem .4rem;border-radius:1.4rem;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);box-shadow:0 8px 24px #0006}
+nav{padding-top:.3rem}
+nav button .ico{width:3.6rem;margin:0 auto .15rem;padding:.2rem 0;border-radius:2rem}
+nav button.on{color:var(--g1)}
+nav button.on .ico{background:color-mix(in srgb,var(--g2) 24%,transparent)}
+#disc{box-shadow:0 20px 50px #0009}
+#title{font-size:1.4rem}
+#artist{opacity:.7;margin-top:.3rem}
+#controls .main{box-shadow:0 8px 24px color-mix(in srgb,var(--g2) 45%,transparent)}
+#picker>div{max-height:85vh;box-shadow:0 -10px 40px #0008}
+#picker h2{margin-bottom:.4rem}
+.choice.on::after{content:"✓";float:right}
+.card,.theme{border-radius:1.2rem}
+.big{box-shadow:0 8px 22px color-mix(in srgb,var(--g2) 35%,transparent)}

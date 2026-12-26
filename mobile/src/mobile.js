@@ -26,7 +26,7 @@ const norm = (t) => t.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u0
 
 // Extra icons for the phone layout
 const PATHS = {
-  search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5', menu: 'M7 7h.01M17 7h.01M7 17h.01M17 17h.01', back: 'M15 5l-7 7 7 7',
+  search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5', menu: 'M4 7.5a3.5 3.5 0 107 0a3.5 3.5 0 10-7 0M13 7.5a3.5 3.5 0 107 0a3.5 3.5 0 10-7 0M4 16.5a3.5 3.5 0 107 0a3.5 3.5 0 10-7 0M13 16.5a3.5 3.5 0 107 0a3.5 3.5 0 10-7 0', back: 'M15 5l-7 7 7 7',
   plus: 'M12 5v14M5 12h14', queue: 'M4 6h16M4 11h9M4 16h9M16 12v8l5-4z', words: 'M4 5h16v14H4zM8 10h8M8 14h5',
   person: 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c1-8 13-8 14 0', clock: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2',
   sort: 'M7 4v16M4 17l3 3 3-3M13 6h7M13 11h5M13 16h3',
