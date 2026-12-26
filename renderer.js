@@ -57,18 +57,24 @@ function pushWidget(patch) { if (widgetOpen) window.orpheus.widgetState(patch); 
 let query = '';
 let searchTimer = 0;
 const CHUNK = 150; // rows drawn at a time, so huge libraries stay fast
-// Lower-case, drop accents, and make Persian/Arabic look-alike letters match each other
+// Lower-case, drop accents and punctuation ("(sic)" is found by "sic"), and match Persian/Arabic look-alike letters
 const norm = (s) => String(s || '').toLowerCase().normalize('NFKD')
   .replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, '')
-  .replace(/[\u064a\u0649]/g, '\u06cc').replace(/\u0643/g, '\u06a9').replace(/\u200c/g, ' ');
+  .replace(/[\u064a\u0649]/g, '\u06cc').replace(/\u0643/g, '\u06a9')
+  .replace(/['’`]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 function indexSong(s) { s._t = norm(s.title); s._a = norm(s.artist); s._b = norm(s.album); }
+// whole word beats start of a word, which beats the middle of a word; spaces are ignored last ("acdc")
+function fieldScore(field, t) {
+  const words = ' ' + field + ' ';
+  if (words.includes(' ' + t + ' ')) return 10;
+  if (words.includes(' ' + t)) return 6;
+  if (field.includes(t)) return 3;
+  return field.replace(/ /g, '').includes(t) ? 2 : 0;
+}
 function matchScore(s, terms) {
-  let total = 0;
+  let total = s._t === terms.join(' ') ? 100 : 0; // the title is exactly what was typed
   for (const t of terms) {
-    let sc = 0;
-    if (s._t.includes(t)) sc += s._t.startsWith(t) ? 6 : 4;
-    if (s._a.includes(t)) sc += 3;
-    if (s._b.includes(t)) sc += 2;
+    const sc = fieldScore(s._t, t) * 3 + fieldScore(s._a, t) * 2 + fieldScore(s._b, t);
     if (!sc) return 0; // every word must match something
     total += sc;
   }

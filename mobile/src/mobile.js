@@ -20,9 +20,18 @@ const button = (content, onclick, className = '') => el('button', { onclick, cla
 const time = (s) => Math.floor((s || 0) / 60) + ':' + String(Math.floor((s || 0) % 60)).padStart(2, '0');
 const artistOf = (s) => s.artist || 'Unknown artist';
 
-// Makes Persian and Arabic spellings of the same letter match
+// Lower-case, drop accents and punctuation ("(sic)" is found by "sic"), and match Persian/Arabic look-alike letters
 const norm = (t) => t.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u065f\u0640]/g, '')
-  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه').replace(/\u200c/g, ' ');
+  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+  .replace(/['’`]/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+// whole word beats start of a word, which beats the middle of a word; spaces are ignored last ("acdc")
+function fieldScore(field, t) {
+  const words = ' ' + field + ' ';
+  if (words.includes(' ' + t + ' ')) return 10;
+  if (words.includes(' ' + t)) return 6;
+  if (field.includes(t)) return 3;
+  return field.replace(/ /g, '').includes(t) ? 2 : 0;
+}
 
 // Extra icons for the phone layout
 const PATHS = {
@@ -92,9 +101,15 @@ function shown() {
   if (canSort() && sortId() !== 'manual') list = [...list].sort((SORTS[sortId()] || SORTS.title)[1]);
   const words = norm($('search').value).split(/\s+/).filter(Boolean);
   if (!words.length) return list;
-  // title matches rank first
-  const rank = (s) => words.filter((w) => norm(s.title).includes(w)).length;
-  return list.filter((s) => words.every((w) => s.key.includes(w))).sort((a, b) => rank(b) - rank(a));
+  // best matches first: an exact title, then title words, then artist and album
+  const q = words.join(' ');
+  const rank = (s) => {
+    const title = norm(s.title), artist = norm(artistOf(s));
+    return words.reduce((n, w) => n + fieldScore(title, w) * 3 + fieldScore(artist, w) * 2, title === q ? 100 : 0);
+  };
+  const found = list.filter((s) => words.every((w) => fieldScore(s.key, w)));
+  const score = new Map(found.map((s) => [s, rank(s)]));
+  return found.sort((a, b) => score.get(b) - score.get(a));
 }
 
 function render() {
