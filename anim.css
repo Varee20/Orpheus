@@ -1,0 +1,39 @@
+/* Subtle animations. --anim scales every duration (set in Settings; 0 = off). */
+button,.row,.item,.theme,.theme-card,.font-card{transition:scale calc(var(--anim,1)*.15s),opacity calc(var(--anim,1)*.2s),background-color calc(var(--anim,1)*.2s),border-color calc(var(--anim,1)*.2s)}
+button:active,.theme-card:active,.font-card:active{scale:.94}
+.row:active,.item:active{scale:.99}
+
+/* Right-click menu */
+.menu.ctx{min-width:230px;max-width:300px;max-height:70vh;overflow:auto;padding:8px;border-radius:16px;z-index:25}
+.menu.ctx .ctx-head{padding:6px 11px 10px;margin-bottom:6px;border-bottom:1px solid var(--line);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--g2)}
+.menu.ctx button .ico{color:var(--g2)}
+
+/* Light mode */
+html[data-mode=light]{--text:#1c1a17;--dim:#6b665d;--on-accent:#fff}
+[data-mode=light] body{color:#1c1a17}
+[data-mode=light] body::before{opacity:.5}
+[data-mode=light] #mini,[data-mode=light] nav,[data-mode=light] .card,[data-mode=light] input[type=search],[data-mode=light] textarea{background-color:#fff9}
+[data-mode=light] #controls .main{background:var(--g2);color:#fff}
+[data-mode=light] #bg{filter:blur(40px) brightness(1.4) opacity(.35)}
+[data-mode=light] .selbar{color:#1c1a17}
+[data-mode=light] .menu,[data-mode=light] .dialog{background:var(--panel);box-shadow:0 18px 50px #0003}
+
+@keyframes a-up{from{opacity:0;translate:0 10px}}
+@keyframes a-sheet{from{opacity:0;translate:0 12%}}
+@keyframes a-pop{from{opacity:0;scale:.95}}
+@keyframes a-side{from{opacity:0;translate:24px 0}}
+@keyframes a-drop{from{opacity:0;translate:0 -100%}}
+@keyframes a-fade{from{opacity:0}}
+
+.enter,.pane,#lyrics,#mini{animation:a-up calc(var(--anim,1)*.28s) ease-out}
+#sheet{animation:a-sheet calc(var(--anim,1)*.32s) ease-out}
+#picker{animation:a-fade calc(var(--anim,1)*.2s)}
+#picker>div{animation:a-sheet calc(var(--anim,1)*.3s) ease-out}
+.menu,.modal .dialog{animation:a-pop calc(var(--anim,1)*.18s) ease-out}
+.modal{animation:a-fade calc(var(--anim,1)*.2s)}
+#right{animation:a-side calc(var(--anim,1)*.28s) ease-out}
+.selbar{animation:a-drop calc(var(--anim,1)*.22s) ease-out}
+#art,#discLabel img,.art img{animation:a-fade calc(var(--anim,1)*.4s)}
+body.spin.on-air #art{animation:spin 8s linear infinite}
+.dragging [data-path]{transition:transform calc(var(--anim,1)*.16s)}
+.dragging [data-path].lifted{transition:none}

@@ -111,7 +111,63 @@ function baseList() {
   }
   return S.songs;
 }
-function currentList() { return searchFilter(baseList()); }
+/* ---------- Sorting (each list remembers its own order) ---------- */
+const by = (k) => (a, b) => String(a[k]).localeCompare(String(b[k]), undefined, { numeric: true, sensitivity: 'base' });
+const back = (f) => (a, b) => f(b, a);
+const SORTS = {
+  added: ['Latest added', (a, b) => b.added - a.added], oldest: ['Earliest added', (a, b) => a.added - b.added],
+  title: ['Title A to Z', by('title')], titleZ: ['Title Z to A', back(by('title'))],
+  artist: ['Artist A to Z', by('artist')], artistZ: ['Artist Z to A', back(by('artist'))],
+  album: ['Album A to Z', by('album')],
+  yearNew: ['Newest release year', (a, b) => (b.year || 0) - (a.year || 0)], yearOld: ['Oldest release year', (a, b) => (a.year || 9999) - (b.year || 9999)],
+  long: ['Longest first', (a, b) => b.duration - a.duration], short: ['Shortest first', (a, b) => a.duration - b.duration],
+};
+let sorts = {};
+try { sorts = JSON.parse(localStorage.getItem('orpheus-sorts')) || {}; } catch (e) {}
+const sortKey = () => view.type + (view.id || '');
+const sortId = () => sorts[sortKey()] || (view.type === 'playlist' ? 'manual' : 'title');
+function sortList(list) { return sortId() === 'manual' ? list : [...list].sort(SORTS[sortId()][1]); }
+function currentList() { return searchFilter(sortList(baseList())); }
+
+/* ---------- Pop-up menu at the mouse ---------- */
+function popup(x, y, head, items) {
+  closeMenu();
+  const m = el('div', 'menu ctx');
+  const fill = (list) => {
+    m.replaceChildren(...(head ? [text('div', 'ctx-head', head)] : []));
+    list.forEach(([icon, label, fn]) => {
+      const b = el('button');
+      b.append(ico(icon), text('span', null, label));
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const sub = fn();
+        if (sub) { fill(sub); place(); } else closeMenu();
+      };
+      m.append(b);
+    });
+  };
+  const place = () => {
+    m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + 'px';
+  };
+  fill(items);
+  document.body.append(m);
+  place();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+
+function songMenu(path, x, y, select) {
+  const s = byPath.get(path);
+  const pl = view.type === 'playlist' ? S.playlists.find((p) => p.id === view.id) : null;
+  popup(x, y, s.title + ' · ' + s.artist, [
+    ['play', 'Play', () => { setQueue(currentList()); playSong(s); }],
+    ['heart', S.liked.has(path) ? 'Unlike' : 'Like', () => toggleLike(path)],
+    ['plus', 'Add to playlist', () => (S.playlists.length ? S.playlists.map((p) => ['playlist', p.name, () => { if (!p.paths.includes(path)) p.paths.push(path); save(); render(); }]) : [['plus', 'Make a playlist first', () => {}]])],
+    ['pencil', 'Edit tags', () => { openTagEditor(s); }],
+    ['check', 'Select', () => { select(); }],
+    ...(pl ? [['x', 'Remove from playlist', () => { pl.paths = pl.paths.filter((p) => p !== path); save(); render(); }]] : []),
+  ]);
+}
 
 function render() {
   $('#main').dataset.view = view.type === 'settings' ? 'settings' : 'list';
@@ -190,6 +246,22 @@ function renderHead() {
     playAll.append(ico('play', 'fill'), document.createTextNode('Play'));
     playAll.onclick = () => { setQueue(list); playSong(list[0]); };
     actions.append(playAll);
+  }
+  if (view.type !== 'settings') {
+    const sortBtn = el('button', 'btn outline', 'Sort: ' + (sortId() === 'manual' ? 'Playlist order' : SORTS[sortId()][0]));
+    sortBtn.onclick = (e) => {
+      e.stopPropagation();
+      const choices = Object.entries(SORTS).map(([id, [name]]) => [id, name]);
+      if (view.type === 'playlist') choices.unshift(['manual', 'Playlist order']);
+      const r = sortBtn.getBoundingClientRect();
+      popup(r.left, r.bottom + 6, null, choices.map(([id, name]) => [id === sortId() ? 'check' : 'music', name, () => {
+        sorts[sortKey()] = id;
+        store('orpheus-sorts', JSON.stringify(sorts));
+        renderHead();
+        renderList();
+      }]));
+    };
+    actions.append(sortBtn);
   }
   if (pl) {
     const del = el('button', 'btn danger');
@@ -701,6 +773,37 @@ window.orpheus.onWidgetVisibility((open) => {
   if (open) window.orpheus.widgetState(widgetFull());
   if (view.type === 'settings') renderSettings();
 });
+
+/* ---------- Select (right click) and drag to reorder ---------- */
+const selection = makeSelectable($('#list'), {
+  key: () => view.type + (view.id || ''),
+  all: () => currentList().map((s) => s.path),
+  canReorder: () => view.type === 'playlist' && !query && sortId() === 'manual',
+  context: songMenu,
+  reorder: (moving, after, before) => {
+    const pl = S.playlists.find((p) => p.id === view.id);
+    pl.paths = movePaths(pl.paths, moving, after, before);
+    save();
+    render();
+  },
+  actions: () => [
+    ['Play', (paths) => { const list = currentList().filter((s) => paths.includes(s.path)); setQueue(list); playSong(list[0]); }],
+    ['Like', (paths) => { paths.forEach((p) => S.liked.add(p)); save(); render(); }],
+    ['Add to playlist', () => S.playlists.map((pl) => [pl.name, (paths) => {
+      pl.paths.push(...paths.filter((p) => !pl.paths.includes(p)));
+      save();
+      render();
+    }])],
+    ...(view.type === 'playlist' ? [['Remove from playlist', (paths) => {
+      const pl = S.playlists.find((p) => p.id === view.id);
+      pl.paths = pl.paths.filter((p) => !paths.includes(p));
+      save();
+      render();
+    }]] : []),
+  ],
+});
+
+animateOnChange($('#head'), $('#main'));
 
 /* ---------- Start ---------- */
 hydrate();

@@ -82,6 +82,14 @@ function fontGrid(map, active, set) {
 
 function customizeTab(sec) {
   const th = sec('Themes');
+  const mode = el('div', 'seg');
+  mode.style.marginBottom = '14px';
+  [['dark', 'Dark'], ['light', 'Light']].forEach(([id, label]) => {
+    const b = el('button', getMode() === id ? 'on' : '', label);
+    b.onclick = () => { setMode(id); renderSettings(); };
+    mode.append(b);
+  });
+  th.append(mode);
   const grid = el('div', 'theme-grid');
   const active = getTheme();
   ORDER.forEach((id) => {
@@ -130,6 +138,13 @@ function customizeTab(sec) {
     (v) => { look.spin = v; saveLook(); applyLook(); }));
   fx.append(toggleRow('Background glow and grid', 'The soft light and faint grid behind everything', look.effects,
     (v) => { look.effects = v; saveLook(); applyLook(); }));
+  const sp = el('div', 'seg');
+  [['off', 'Off'], ['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']].forEach(([id, label]) => {
+    const b = el('button', getAnimSpeed() === id ? 'on' : '', label);
+    b.onclick = () => { setAnimSpeed(id); renderSettings(); };
+    sp.append(b);
+  });
+  fx.append(el('div', 'sub-h', 'Animation speed'), sp);
 }
 
 async function widgetTab(sec, my) {

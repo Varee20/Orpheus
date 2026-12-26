@@ -51,7 +51,25 @@ function derive(accent) {
 // A custom colour can be too dark or too bright for a dark UI, so nudge its lightness
 function fitAccent(hex) { const [h, s, l] = rgbToHsl(...hexToRgb(hex)); return hslToHex(h, s, Math.min(Math.max(l, 52), 74)); }
 
+const getMode = () => { try { return localStorage.getItem('orpheus-mode') === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; } };
+function setMode(m) {
+  try { localStorage.setItem('orpheus-mode', m); } catch (e) {}
+  applyTheme(getTheme().id);
+}
+
 function themeVars(id, custom) {
+  const dark = darkVars(id, custom);
+  if (getMode() === 'dark') return dark;
+  // light mode: same hue, darker accents on a pale background
+  const [h, s] = rgbToHsl(...hexToRgb(dark.g[1]));
+  return {
+    g: [hslToHex(h, s, 42), hslToHex(h, s, 34), hslToHex(h, s, 27)],
+    bg: hslToHex(h, Math.min(s, 30), 95), panel: hslToHex(h, Math.min(s, 25), 99),
+    glow: hslToHex(h, Math.min(s, 45), 87), line: hslToHex(h, Math.min(s, 18), 82),
+  };
+}
+
+function darkVars(id, custom) {
   if (id === 'custom') return derive(fitAccent(custom || DEFAULT_CUSTOM));
   const t = THEMES[id];
   return t.g ? t : Object.assign(derive(t.accent), t.over || {});
@@ -69,6 +87,7 @@ function applyTheme(id, custom) {
   const s = document.documentElement.style;
   s.setProperty('--g1', v.g[0]); s.setProperty('--g2', v.g[1]); s.setProperty('--g3', v.g[2]);
   s.setProperty('--bg', v.bg); s.setProperty('--panel', v.panel); s.setProperty('--glow', v.glow); s.setProperty('--line', v.line);
+  document.documentElement.dataset.mode = getMode();
   document.documentElement.dataset.theme = id;
   if (typeof onThemeChange === 'function') onThemeChange();
   try { localStorage.setItem('orpheus-theme', id); localStorage.setItem('orpheus-custom', custom); } catch (e) {}

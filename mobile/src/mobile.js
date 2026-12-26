@@ -29,12 +29,44 @@ const PATHS = {
   search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5', menu: 'M7 7h.01M17 7h.01M7 17h.01M17 17h.01', back: 'M15 5l-7 7 7 7',
   plus: 'M12 5v14M5 12h14', queue: 'M4 6h16M4 11h9M4 16h9M16 12v8l5-4z', words: 'M4 5h16v14H4zM8 10h8M8 14h5',
   person: 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c1-8 13-8 14 0', clock: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2',
+  sort: 'M7 4v16M4 17l3 3 3-3M13 6h7M13 11h5M13 16h3',
   phones: 'M4 18v-6a8 8 0 0116 0v6M4 14h3v6H4zM17 14h3v6h-3z'
 };
 const icon = (name) => el('span', { className: 'ico', innerHTML: '<svg viewBox="0 0 24 24"><path d="' + PATHS[name] + '"/></svg>' });
 const plays = load('plays', {});
 const covers = new Map();
 const AUTO = { recent: ['Recently added', 'clock'], most: ['Most played', 'phones'], fav: ['Favorites', 'heart'] };
+
+// Sort orders: [name shown, compare function]
+const text = (get) => (a, b) => get(a).localeCompare(get(b), undefined, { numeric: true, sensitivity: 'base' });
+const num = (get) => (a, b) => get(a) - get(b);
+const flip = (fn) => (a, b) => fn(b, a);
+const byTitle = text((s) => s.title), byArtist = text(artistOf), byAdded = num((s) => s.added || 0);
+const SORTS = {
+  added: ['Latest added', flip(byAdded)], oldest: ['Earliest added', byAdded],
+  title: ['Title A to Z', byTitle], titleZ: ['Title Z to A', flip(byTitle)],
+  artist: ['Artist A to Z', byArtist], artistZ: ['Artist Z to A', flip(byArtist)],
+  album: ['Album A to Z', text((s) => s.album || '')],
+  yearNew: ['Newest release year', num((s) => -(s.year || 0))], yearOld: ['Oldest release year', num((s) => s.year || 9999)],
+  long: ['Longest first', num((s) => -s.duration)], short: ['Shortest first', num((s) => s.duration)],
+  played: ['Most played', num((s) => -(plays[s.path] || 0))]
+};
+// every song list can be sorted, and each one remembers its own order
+const canSort = () => tab === 'songs' || !!openList;
+const sortKey = () => (tab === 'songs' ? 'songs' : tab + ':' + openList);
+const firstSort = () => (openList === '\0recent' ? 'added' : openList === '\0most' ? 'played' : isList() ? 'manual' : 'title');
+const sortId = () => (opts.sorts || {})[sortKey()] || (tab === 'songs' && opts.sort) || firstSort();
+function chooseSort() {
+  if (!canSort()) go('songs');
+  const choices = Object.entries(SORTS).map(([id, [name]]) => [id, name]);
+  if (isList()) choices.unshift(['manual', 'Playlist order']);
+  choose('Sort by', sortId(), choices, (id) => {
+    opts.sorts = { ...opts.sorts, [sortKey()]: id };
+    save('opts', opts);
+    limit = 150;
+    render();
+  });
+}
 const isList = () => tab === 'lists' && Object.hasOwn(lists, openList);
 const byPaths = (paths) => paths.map((p) => songs.find((s) => s.path === p)).filter(Boolean);
 
@@ -57,7 +89,7 @@ function shown() {
   let list = songs;
   if (tab === 'artists') list = songs.filter((s) => artistOf(s) === openList);
   if (tab === 'lists') list = isList() ? byPaths(lists[openList]) : collection(openList.slice(1));
-  if (tab === 'songs' && opts.sort && opts.sort !== 'title') list = [...list].sort(opts.sort === 'added' ? (a, b) => b.added - a.added : (a, b) => artistOf(a).localeCompare(artistOf(b)));
+  if (canSort() && sortId() !== 'manual') list = [...list].sort((SORTS[sortId()] || SORTS.title)[1]);
   const words = norm($('search').value).split(/\s+/).filter(Boolean);
   if (!words.length) return list;
   // title matches rank first
@@ -70,6 +102,7 @@ function render() {
   view.replaceChildren();
   $('heading').textContent = openList ? (openList[0] === '\0' ? AUTO[openList.slice(1)][0] : openList) : { songs: 'Songs', artists: 'Artists', lists: 'Playlists', settings: 'Settings' }[tab];
   [...$('tabs').children].forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  $('sort').hidden = tab === 'settings' || !canSort();
   if (tab === 'settings') return settings(view);
   if (!granted) return view.append(el('p', { className: 'empty' }, 'Orpheus needs permission to read the music on this phone.'), button('Allow access', allow, 'big'));
   if (tab === 'lists' && !openList) return playlists(view);
@@ -82,6 +115,7 @@ function render() {
       button(el('span', {}, el('b', { dir: 'auto' }, s.title), el('small', { dir: 'auto' }, artistOf(s))), () => { queue = list; play(s); }),
       button(ico('heart'), () => like(s), 'icon' + (liked.has(s.path) ? ' on' : '')));
     if (isList()) row.append(button(ico('x'), () => { lists[openList] = lists[openList].filter((p) => p !== s.path); save('lists', lists); render(); }, 'icon'));
+    row.dataset.path = s.path;
     view.append(row);
   }
   if (list.length > limit) view.append(button('Show more', () => { const y = view.scrollTop; limit += 150; render(); view.scrollTop = y; }, 'big'));
@@ -158,6 +192,7 @@ function settings(view) {
   const set = (key) => (v) => { opts[key] = v; applyOpts(); render(); };
 
   const look = card('Theme');
+  pick(look, 'Mode', getMode(), [['dark', 'Dark'], ['light', 'Light']], (m) => { setMode(m); render(); });
   const grid = el('div', { className: 'themes' });
   for (const id of [...ORDER, 'custom']) {
     const v = themeVars(id, getTheme().custom);
@@ -179,6 +214,7 @@ function settings(view) {
 
   const more = card('Effects and library');
   pick(more, 'Cover style', !!opts.disc, [[false, 'Square cover'], [true, 'Spinning disc']], set('disc'));
+  pick(more, 'Animation speed', getAnimSpeed(), [['off', 'Off'], ['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']], (v) => { setAnimSpeed(v); render(); });
   pick(more, 'Background glow', opts.fx, [[true, 'On'], [false, 'Off']], set('fx'));
   pick(more, 'Skip audio shorter than', opts.min, [[0, 'Keep everything'], [10, '10 seconds'], [30, '30 seconds'], [60, '1 minute']], (v) => { set('min')(v); scan(); });
   more.append(button('Rescan phone', scan, 'big'));
@@ -315,8 +351,10 @@ $('find').onclick = () => {
 $('menu').onclick = () => choose('Other', null, [['sort', 'Sort songs by'], ['settings', 'Themes and settings'], ['scan', 'Rescan phone']], (v) => {
   if (v === 'settings') go('settings');
   if (v === 'scan') scan();
-  if (v === 'sort') choose('Sort songs by', opts.sort || 'title', [['title', 'Title'], ['artist', 'Artist'], ['added', 'Recently added']], (s) => { opts.sort = s; save('opts', opts); go('songs'); });
+  if (v === 'sort') chooseSort();
 });
+$('sort').append(icon('sort'));
+$('sort').onclick = chooseSort;
 $('seek').oninput = (e) => { if (audio.duration) audio.currentTime = (e.target.value / 1000) * audio.duration; };
 audio.ontimeupdate = () => {
   $('now').textContent = time(audio.currentTime);
@@ -340,13 +378,35 @@ MusicLibrary.addListener('media', ({ action, seconds }) => {
 });
 
 App.addListener('backButton', () => {
-  if (!$('picker').hidden) $('picker').hidden = true;
+  if (selection.active) selection.clear();
+  else if (!$('picker').hidden) $('picker').hidden = true;
   else if (!$('sheet').hidden) $('sheet').hidden = true;
   else if (openList) { openList = null; render(); }
   else if (tab !== 'songs') { tab = 'songs'; render(); }
   else App.minimizeApp();
 });
 
+// Press and hold to select; drag the handle to reorder a playlist
+const selection = makeSelectable($('view'), {
+  key: () => tab + ':' + openList,
+  all: () => shown().map((s) => s.path),
+  canReorder: () => isList() && sortId() === 'manual' && !$('search').value,
+  reorder: (moving, after, before) => { lists[openList] = movePaths(lists[openList], moving, after, before); save('lists', lists); render(); },
+  actions: () => [
+    ['Play', (paths) => { queue = shown().filter((s) => paths.includes(s.path)); play(queue[0]); }],
+    ['Like', (paths) => { paths.forEach((p) => liked.add(p)); save('liked', [...liked]); render(); }],
+    ['Add to playlist', () => [...Object.keys(lists), null].map((n) => [n || 'New playlist…', (paths) => {
+      const name = n || newList();
+      if (!name) return;
+      lists[name].push(...paths.filter((p) => !lists[name].includes(p)));
+      save('lists', lists);
+      render();
+    }])],
+    ...(isList() ? [['Remove from playlist', (paths) => { lists[openList] = lists[openList].filter((p) => !paths.includes(p)); save('lists', lists); render(); }]] : [])
+  ]
+});
+
+animateOnChange($('heading'), $('view'));
 applyOpts();
 render();
 MusicLibrary.permissionStatus().then((r) => { granted = r.granted; render(); scan(); });

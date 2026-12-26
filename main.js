@@ -52,9 +52,10 @@ async function readSong(m, file) {
       artist: meta.common.artist || 'Unknown artist',
       album: meta.common.album || 'Unknown album',
       duration: meta.format.duration || 0,
+      year: meta.common.year || 0,
     };
   } catch {
-    return { ...base, title: path.parse(file).name, artist: 'Unknown artist', album: 'Unknown album', duration: 0 };
+    return { ...base, title: path.parse(file).name, artist: 'Unknown artist', album: 'Unknown album', duration: 0, year: 0 };
   }
 }
 
@@ -74,11 +75,12 @@ ipcMain.handle('library:scan', async () => {
       try { st = await fs.stat(file); } catch { return null; }
       const mt = Math.floor(st.mtimeMs);
       const hit = old[file];
-      if (hit && hit.m === mt && hit.s === st.size) { next[file] = hit; return hit.song; }
+      const added = Math.floor(st.birthtimeMs || mt);
+      if (hit && hit.m === mt && hit.s === st.size && 'year' in hit.song) { next[file] = hit; return { ...hit.song, added }; }
       dirty = true;
       const song = await readSong(m, file);
       next[file] = { m: mt, s: st.size, song };
-      return song;
+      return { ...song, added };
     }));
     songs.push(...batch.filter(Boolean));
   }

@@ -10,7 +10,7 @@ fs.rmSync(www, { recursive: true, force: true });
 fs.mkdirSync(path.join(www, 'fonts'), { recursive: true });
 fs.cpSync(path.join(mobile, 'src'), www, { recursive: true });
 
-for (const file of ['theme.js', 'icons.js', 'build/logo.png']) {
+for (const file of ['theme.js', 'icons.js', 'select.js', 'select.css', 'anim.js', 'anim.css', 'build/logo.png']) {
   const to = path.join(www, file); // keep the same relative paths as the desktop app
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.copyFileSync(path.join(root, file), to);

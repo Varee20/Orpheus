@@ -1,0 +1,9 @@
+[data-path]{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+[data-path].picked{background:var(--glow);box-shadow:inset 3px 0 0 var(--g2)}
+.grip{position:absolute;right:0;top:0;bottom:0;width:2.8rem;display:flex;align-items:center;justify-content:center;font-size:1.5rem;background:var(--bg);color:var(--g2);cursor:grab;touch-action:none}
+.dragging [data-path]{transition:transform .16s}
+.dragging [data-path].lifted{transition:none;z-index:5;background:var(--bg);border-radius:.6rem;box-shadow:0 10px 24px #000c;cursor:grabbing}
+.selbar{position:fixed;left:50%;top:env(safe-area-inset-top,0);transform:translateX(-50%);z-index:20;width:min(40rem,100%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem;padding:.6rem;background:var(--bg);color:#eee;border:1px solid var(--g3);border-radius:0 0 1rem 1rem;box-shadow:0 8px 24px #000a}
+.selbar[hidden]{display:none}
+.selbar b{margin-right:auto}
+.selbar button{font:inherit;color:inherit;background:none;border:1px solid var(--g3);border-radius:2rem;padding:.4rem .8rem;cursor:pointer}
