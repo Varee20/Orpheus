@@ -29,6 +29,10 @@
 .pwin-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:18px}
 .pwin #songsheet{margin-top:12px}
 .pwin #shTools{top:0}
+.strum{margin-bottom:12px}
+.strum .chips{align-items:center}
+.stroke{display:grid;place-items:center;min-width:34px;padding:2px 4px;border-radius:8px;border:1px solid var(--line);color:var(--g2);font-size:20px;font-weight:700}
+.stroke small{color:var(--dim);font-size:10px}
 .practice{margin-bottom:12px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .chip{padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--text);font-size:12px}

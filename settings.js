@@ -185,6 +185,9 @@ function generalTab(sec) {
   });
   ks.append(keys);
 
+  const mc = sec('Microphone (guitar tuner)');
+  micList(mc);
+
   const lib = sec('Library');
   const fl = el('div', 'folder-list');
   if (!S.folders.length) fl.append(el('div', null, 'No folders added yet'));
@@ -193,6 +196,22 @@ function generalTab(sec) {
   add.append(ico('folder'), document.createTextNode('Add music folder'));
   add.onclick = addFolder;
   lib.append(fl, add);
+}
+
+async function micList(box) {
+  const inputs = async () => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+  let mics = await inputs();
+  if (mics.length && !mics[0].label) { // names stay hidden until the mic has been opened once
+    try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); mics = await inputs(); } catch (e) {}
+  }
+  const chosen = localStorage.getItem('orpheus-mic') || '';
+  const choices = [['', 'Windows default'], ...mics.filter((d) => d.deviceId !== 'default' && d.deviceId !== 'communications').map((d, i) => [d.deviceId, d.label || 'Microphone ' + (i + 1)])];
+  choices.forEach(([id, label]) => {
+    const b = el('button', 'btn small ' + (id === chosen ? 'fill' : 'outline'), label);
+    b.style.margin = '0 8px 8px 0';
+    b.onclick = () => { store('orpheus-mic', id); renderSettings(); };
+    box.append(b);
+  });
 }
 
 function renderSettings() {

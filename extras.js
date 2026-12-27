@@ -118,7 +118,7 @@
   function pitch(buf, rate) {
     const size = 2048;
     const max = Math.floor(rate / 55);
-    if (Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / buf.length) < 0.01) return 0;
+    if (Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / buf.length) < 0.004) return 0;
     const d = [1];
     let sum = 0;
     for (let tau = 1; tau <= max; tau++) {
@@ -145,7 +145,11 @@
 
   async function startMic() {
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const clean = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+      const id = localStorage.getItem('orpheus-mic'); // picked in Settings
+      const open = (audio) => navigator.mediaDevices.getUserMedia({ audio });
+      // if the chosen mic is unplugged, fall back to the Windows default
+      stream = id ? await open({ ...clean, deviceId: { exact: id } }).catch(() => open(clean)) : await open(clean);
     } catch {
       $('#tnRead').textContent = 'Could not open the microphone. Check the microphone permission.';
       return;
@@ -186,7 +190,7 @@
     };
     const strings = el('div', 'chips');
     tuning().split(' ').forEach((n) => strings.append(button(n, () => { locked = n; pluck(freq(n)); S.show(); }, 'chip' + (locked === n ? ' on' : ''))));
-    const read = el('div', null, stream ? 'Play a string…' : 'Tap a string to hear it.');
+    const read = el('div', null, stream ? `Listening on ${stream.getAudioTracks()[0].label || 'your mic'}. Play a string…` : 'Tap a string to hear it.');
     read.id = 'tnRead';
     const meter = el('div', 'meter');
     const needle = el('i');
@@ -232,7 +236,39 @@
   bar.append(row(...speeds), row(aBtn, bBtn, button('Clear loop', () => { a = b = null; paint(); }, 'chip')), row(bpm, tap, key));
   setInterval(() => { if (b != null && !audio.paused && audio.currentTime >= b) audio.currentTime = a; }, 50);
 
+  /* Strumming pattern, at the top of the Chords tab */
+  const STROKES = {
+    d: ['↓', 'Down'], u: ['↑', 'Up'], D: ['⇓', 'Accented down'], U: ['⇑', 'Accented up'],
+    x: ['✕', 'Muted chuck'], p: ['↓PM', 'Palm-muted down'], r: ['–', 'Silence'],
+  };
+  const strum = el('div', 'strum');
+  $('#shBody').before(strum);
+  function paintStrum(tab) {
+    strum.replaceChildren();
+    strum.hidden = tab !== 'chords' || !S.song;
+    if (strum.hidden) return;
+    const list = S.data.strum || [];
+    const set = (next) => { S.data.strum = next; paintStrum(tab); S.persist(); };
+    const add = el('div', 'chips');
+    add.append(el('b', null, 'Strumming'));
+    Object.entries(STROKES).forEach(([id, [sym, name]]) => {
+      const btn = button(sym, () => set([...(S.data.strum || []), id]), 'chip');
+      btn.title = name;
+      add.append(btn);
+    });
+    const pattern = el('div', 'chips');
+    list.forEach((id, i) => {
+      const cell = button(STROKES[id][0], () => set(list.filter((_, n) => n !== i)), 'stroke');
+      cell.title = STROKES[id][1] + ' (click to remove)';
+      cell.append(el('small', null, i % 2 ? '&' : String((i / 2) % 4 + 1)));
+      pattern.append(cell);
+    });
+    if (list.length) pattern.append(button('Clear', () => set([]), 'clock'));
+    strum.append(add, pattern);
+  }
+
   S.onShow = (tab) => {
+    paintStrum(tab);
     if (tab !== 'tuner') stopMic();
     bpm.value = S.data.bpm || '';
     key.value = S.data.key || '';

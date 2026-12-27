@@ -48,7 +48,7 @@
   const pre = $('#lyricsText');
   const marks = () => (Array.isArray(data[tab]) ? data[tab] : (data[tab] = []));
   const persist = () => {
-    ['chords', 'notes', 'tabs'].forEach((k) => { if (Array.isArray(data[k]) && !data[k].length) delete data[k]; });
+    ['chords', 'notes', 'tabs', 'strum'].forEach((k) => { if (Array.isArray(data[k]) && !data[k].length) delete data[k]; });
     store.setSheet(song, data);
   };
   const change = () => { persist(); show(); };
