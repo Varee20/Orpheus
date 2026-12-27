@@ -33,6 +33,17 @@
 .strum .chips{align-items:center}
 .stroke{display:grid;place-items:center;min-width:34px;padding:2px 4px;border-radius:8px;border:1px solid var(--line);color:var(--g2);font-size:20px;font-weight:700}
 .stroke small{color:var(--dim);font-size:10px}
+/* phone: the practice screen and the tuner page */
+#practicePage,.tunerpage{--text:#eee;--dim:#aaa;--tint:color-mix(in srgb,var(--g2) 24%,transparent)}
+#practicePage{position:fixed;inset:0;z-index:1;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + .5rem) 1rem calc(env(safe-area-inset-bottom) + 1.5rem)}
+#practicePage #songsheet{border-top:0;margin-top:12px;padding-top:0}
+#practicePage #shTools{top:-.5rem}
+.tunerpage{text-align:center;padding-top:1rem}
+.tunerpage .chips{justify-content:center}
+.tunerpage .chip{font-size:.95rem;padding:.6rem .9rem}
+/* the phone styles its own .mark as a big round picture: undo that for chords */
+.marks .mark{width:auto;height:auto;display:block;border-radius:0;background:none;box-shadow:none;color:inherit}
+meter.level{display:block;width:100%;height:10px;margin:0 0 10px}
 .practice{margin-bottom:12px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .chip{padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--text);font-size:12px}

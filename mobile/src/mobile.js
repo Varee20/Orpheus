@@ -39,7 +39,9 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14', queue: 'M4 6h16M4 11h9M4 16h9M16 12v8l5-4z', words: 'M4 5h16v14H4zM8 10h8M8 14h5',
   person: 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c1-8 13-8 14 0', clock: 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 8v4l3 2',
   sort: 'M7 4v16M4 17l3 3 3-3M13 6h7M13 11h5M13 16h3',
-  phones: 'M4 18v-6a8 8 0 0116 0v6M4 14h3v6H4zM17 14h3v6h-3z'
+  phones: 'M4 18v-6a8 8 0 0116 0v6M4 14h3v6H4zM17 14h3v6h-3z',
+  practice: 'M12 21C8 17 4 11 4 7c0-3 4-4 8-4s8 1 8 4c0 4-4 10-8 14z',
+  tuner: 'M8 3v7a4 4 0 008 0V3M12 14v7'
 };
 const icon = (name) => el('span', { className: 'ico', innerHTML: '<svg viewBox="0 0 24 24"><path d="' + PATHS[name] + '"/></svg>' });
 const plays = load('plays', {});
@@ -115,10 +117,12 @@ function shown() {
 function render() {
   const view = $('view');
   view.replaceChildren();
-  $('heading').textContent = openList ? (openList[0] === '\0' ? AUTO[openList.slice(1)][0] : openList) : { songs: 'Songs', artists: 'Artists', lists: 'Playlists', settings: 'Settings' }[tab];
+  $('heading').textContent = openList ? (openList[0] === '\0' ? AUTO[openList.slice(1)][0] : openList) : { songs: 'Songs', artists: 'Artists', lists: 'Playlists', tuner: 'Tuner', settings: 'Settings' }[tab];
   [...$('tabs').children].forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   $('sort').hidden = tab === 'settings' || !canSort();
   if (tab === 'settings') return settings(view);
+  if (tab === 'tuner') return window.Sheet.tuner.open(view);
+  window.Sheet?.tuner.close();
   if (!granted) return view.append(el('p', { className: 'empty' }, 'Orpheus needs permission to read the music on this phone.'), button('Allow access', allow, 'big'));
   if (tab === 'lists' && !openList) return playlists(view);
   if (tab === 'artists' && !openList) return artists(view);
@@ -259,6 +263,14 @@ async function play(s) {
   $('mArtist').textContent = $('artist').textContent = artistOf(s);
   $('lyrics').value = lyrics[s.path] || '';
   showLyrics();
+  if (!lyrics[s.path]) {
+    // no lyrics of your own: use the ones inside the song file
+    readLyrics(audio.src).then((text) => {
+      if (current !== s || lyrics[s.path] || !text) return;
+      $('lyrics').value = text;
+      showLyrics();
+    });
+  }
   $('mini').hidden = false;
   plays[s.path] = (plays[s.path] || 0) + 1;
   save('plays', plays);
@@ -349,7 +361,7 @@ function showQueue() {
   const next = queue.slice(queue.indexOf(current), queue.indexOf(current) + 100);
   choose('Up next', current.path, next.map((s) => [s.path, s.title]), (p) => play(next.find((s) => s.path === p)));
 }
-for (const [id, label, mark] of [['songs', 'Songs', ico('music')], ['artists', 'Artists', icon('person')], ['lists', 'Playlists', ico('playlist')]]) {
+for (const [id, label, mark] of [['songs', 'Songs', ico('music')], ['artists', 'Artists', icon('person')], ['lists', 'Playlists', ico('playlist')], ['tuner', 'Tuner', icon('tuner')]]) {
   const b = button(mark, () => go(id));
   b.dataset.tab = id;
   b.append(label);
@@ -371,7 +383,21 @@ $('lyrics').hidden = true;
 $('mPrev').onclick = () => step(-1);
 $('mNext').onclick = () => step(1);
 $('mQueue').onclick = showQueue;
-$('words').onclick = () => { $('lyrics').hidden = !$('lyrics').hidden; $('songsheet').hidden = $('lyrics').hidden; if (!$('lyrics').hidden) $('lyrics').scrollIntoView({ behavior: 'smooth' }); };
+$('words').onclick = () => { $('lyrics').hidden = !$('lyrics').hidden; if (!$('lyrics').hidden) $('lyrics').scrollIntoView({ behavior: 'smooth' }); };
+// The practice screen has its own play button, since it covers the player
+const practiceIcon = () => $('pPlay').replaceChildren(ico(audio.paused ? 'play' : 'pause'));
+$('practice').append(icon('practice'));
+$('pClose').append(icon('back'));
+$('practice').onclick = () => {
+  $('practicePage').hidden = false;
+  $('pTitle').textContent = current.title;
+  practiceIcon();
+  window.Sheet.show(); // redraw now that it has a real width, for the staves
+};
+$('pClose').onclick = () => { $('practicePage').hidden = true; };
+$('pPlay').onclick = toggle;
+for (const name of ['play', 'pause']) audio.addEventListener(name, practiceIcon);
+audio.addEventListener('loadstart', () => { if (current) $('pTitle').textContent = current.title; });
 $('find').onclick = () => {
   if (tab === 'settings' || (tab !== 'songs' && !openList)) go('songs');
   $('search').hidden = false;
@@ -409,6 +435,7 @@ MusicLibrary.addListener('media', ({ action, seconds }) => {
 App.addListener('backButton', () => {
   if (selection.active) selection.clear();
   else if (!$('picker').hidden) $('picker').hidden = true;
+  else if (!$('practicePage').hidden) $('practicePage').hidden = true;
   else if (!$('sheet').hidden) $('sheet').hidden = true;
   else if (openList) { openList = null; render(); }
   else if (tab !== 'songs') { tab = 'songs'; render(); }

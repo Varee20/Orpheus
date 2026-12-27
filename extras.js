@@ -54,11 +54,17 @@
     return m && m[1] in NAMES ? 440 * 2 ** (((+m[2] + 1) * 12 + NAMES[m[1]] - 69) / 12) : 0;
   };
   let loose = PRESETS.Standard; // used while no song is loaded
+  let host = null; // the phone shows the tuner on its own page, not as a tab
+  const redraw = () => {
+    if (!host) return S.show();
+    host.replaceChildren();
+    S.views.tuner(host);
+  };
   const tuning = () => (S.song ? S.data.tuning || PRESETS.Standard : loose);
   function setTuning(v) {
     locked = null;
     if (S.song) { S.data.tuning = v; S.persist(); } else loose = v;
-    S.show();
+    redraw();
   }
 
   /* Tabs, in sections that can each have a time */
@@ -99,7 +105,7 @@
 
   /* Tuner: reference tones plus the microphone */
   let ctx, stream, loop, locked = null;
-  const audioCtx = () => (ctx = ctx || new AudioContext());
+  const audioCtx = () => (ctx = ctx || new AudioContext({ sampleRate: 48000 })); // very high rates lose the low strings
 
   function pluck(f) {
     const c = audioCtx();
@@ -118,7 +124,7 @@
   function pitch(buf, rate) {
     const size = 2048;
     const max = Math.floor(rate / 55);
-    if (Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / buf.length) < 0.004) return 0;
+    if (Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / buf.length) < 0.0015) return 0;
     const d = [1];
     let sum = 0;
     for (let tau = 1; tau <= max; tau++) {
@@ -127,14 +133,17 @@
       sum += diff;
       d[tau] = (diff * tau) / sum || 1;
     }
-    for (let t = Math.floor(rate / 1000); t < max; t++) {
-      if (d[t] < 0.15) {
-        while (t + 1 < max && d[t + 1] < d[t]) t++;
-        const [a, b, c] = [d[t - 1], d[t], d[t + 1]];
-        return rate / (t + (a - c) / (2 * (a - 2 * b + c) || 1));
-      }
-    }
-    return 0;
+    // Take the shortest period that fits nearly as well as the best one, so overtones don't win
+    const min = Math.floor(rate / 1000);
+    let low = min;
+    for (let t = min; t < max; t++) if (d[t] < d[low]) low = t;
+    if (d[low] > 0.35) return 0;
+    const limit = Math.max(0.1, d[low] + 0.05);
+    let t = min;
+    while (t < max && d[t] >= limit) t++;
+    while (t + 1 < max && d[t + 1] < d[t]) t++;
+    const [a, b, c] = [d[t - 1], d[t], d[t + 1] ?? d[t]];
+    return rate / (t + (a - c) / (2 * (a - 2 * b + c) || 1));
   }
 
   function stopMic() {
@@ -145,13 +154,13 @@
 
   async function startMic() {
     try {
-      const clean = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+      const clean = { echoCancellation: false, noiseSuppression: false, autoGainControl: true };
       const id = localStorage.getItem('orpheus-mic'); // picked in Settings
       const open = (audio) => navigator.mediaDevices.getUserMedia({ audio });
       // if the chosen mic is unplugged, fall back to the Windows default
       stream = id ? await open({ ...clean, deviceId: { exact: id } }).catch(() => open(clean)) : await open(clean);
-    } catch {
-      $('#tnRead').textContent = 'Could not open the microphone. Check the microphone permission.';
+    } catch (e) {
+      $('#tnRead').textContent = `Could not open the microphone (${e.name}). Check the microphone permission.`;
       return;
     }
     audio.pause(); // otherwise the tuner hears the song
@@ -161,20 +170,35 @@
     an.fftSize = 4096;
     c.createMediaStreamSource(stream).connect(an);
     const buf = new Float32Array(an.fftSize);
+    let heard = 0; // when a note was last recognised
+    let recent = []; // the last few readings, to ignore one-off wrong guesses
     loop = setInterval(() => {
       an.getFloatTimeDomainData(buf);
-      const f = pitch(buf, c.sampleRate);
+      const level = Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / buf.length);
+      const raw = pitch(buf, c.sampleRate);
       const out = $('#tnRead');
-      if (!f || !out) return;
+      if (!out) return;
+      $('#tnLevel').value = Math.min(1, level * 12);
+      if (!raw) {
+        if (Date.now() - heard > 1500) out.textContent = level < 0.0015 ? 'Hearing nothing. Try another mic or turn its volume up.' : 'I hear sound but no clear note. Pluck one string, closer to the mic.';
+        return;
+      }
+      if (Date.now() - heard > 500) recent = [];
+      heard = Date.now();
+      recent = [...recent, raw].slice(-5);
+      const f = [...recent].sort((x, y) => x - y)[Math.floor(recent.length / 2)];
+      const midi = Math.round(69 + 12 * Math.log2(f / 440));
+      const note = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][midi % 12] + (Math.floor(midi / 12) - 1);
       const strings = tuning().split(' ');
       const cents = (n) => 1200 * Math.log2(f / freq(n));
-      const target = locked || strings.reduce((a, b) => (Math.abs(cents(b)) < Math.abs(cents(a)) ? b : a));
+      const target = strings.reduce((a, b) => (Math.abs(cents(b)) < Math.abs(cents(a)) ? b : a));
       const off = Math.round(cents(target));
-      out.textContent = `${target}: ` + (Math.abs(off) <= 5 ? 'in tune ✓' : off < 0 ? `flat ${-off} cents, tighten` : `sharp ${off} cents, loosen`);
+      out.textContent = `Heard ${note} · ${target} string: ` + (Math.abs(off) <= 5 ? 'in tune ✓' : off < 0 ? `flat ${-off} cents, tighten` : `sharp ${off} cents, loosen`);
       out.classList.toggle('ok', Math.abs(off) <= 5);
-      $('#tnNeedle').style.left = `${50 + Math.max(-50, Math.min(50, off))}%`;
+      // square root so small errors still move the needle visibly; the ends are 2 semitones off
+      $('#tnNeedle').style.left = `${50 + Math.sign(off) * Math.min(50, 50 * Math.sqrt(Math.abs(off) / 200))}%`;
     }, 120);
-    S.show();
+    redraw();
   }
 
   S.views.tuner = (body) => {
@@ -189,16 +213,18 @@
       else custom.value = tuning();
     };
     const strings = el('div', 'chips');
-    tuning().split(' ').forEach((n) => strings.append(button(n, () => { locked = n; pluck(freq(n)); S.show(); }, 'chip' + (locked === n ? ' on' : ''))));
+    tuning().split(' ').forEach((n) => strings.append(button(n, () => pluck(freq(n)), 'chip')));
     const read = el('div', null, stream ? `Listening on ${stream.getAudioTracks()[0].label || 'your mic'}. Play a string…` : 'Tap a string to hear it.');
     read.id = 'tnRead';
     const meter = el('div', 'meter');
     const needle = el('i');
     needle.id = 'tnNeedle';
     meter.append(needle);
-    const mic = button(stream ? 'Stop mic' : 'Start mic tuner', () => { if (stream) { stopMic(); S.show(); } else startMic(); });
-    const auto = button('Auto string', () => { locked = null; S.show(); });
-    body.append(chips, custom, strings, meter, read, mic, auto);
+    const mic = button(stream ? 'Stop mic' : 'Start mic tuner', () => { if (stream) { stopMic(); redraw(); } else startMic(); });
+    const level = el('meter', 'level');
+    level.id = 'tnLevel';
+    level.title = 'How loud the mic is hearing you';
+    body.append(chips, custom, strings, meter, read, level, mic);
   };
 
   /* Practice: speed, A-B loop, tempo and key */
@@ -269,7 +295,7 @@
 
   S.onShow = (tab) => {
     paintStrum(tab);
-    if (tab !== 'tuner') stopMic();
+    if (tab !== 'tuner' && !host) stopMic();
     bpm.value = S.data.bpm || '';
     key.value = S.data.key || '';
     setTimeout(follow);
@@ -277,10 +303,18 @@
   audio.addEventListener('timeupdate', follow);
   audio.addEventListener('loadstart', () => { a = b = locked = null; paint(); speed(1); });
 
-  const tunerTab = el('button', 'sh-tab', 'Tuner');
-  tunerTab.dataset.sh = 'tuner';
-  $('.sh-head').append(tunerTab);
-  S.bindTab(tunerTab);
+  if (window.sheetStore) {
+    // phone: the bottom toolbar opens and closes the tuner
+    S.tuner = {
+      open: (box) => { host = el('div', 'tunerpage'); box.append(host); redraw(); },
+      close: () => { if (host) { host = null; stopMic(); } },
+    };
+  } else {
+    const tunerTab = el('button', 'sh-tab', 'Tuner');
+    tunerTab.dataset.sh = 'tuner';
+    $('.sh-head').append(tunerTab);
+    S.bindTab(tunerTab);
+  }
   speed(1);
   S.show();
 

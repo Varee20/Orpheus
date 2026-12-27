@@ -26,7 +26,7 @@
 <nav id="tabs"></nav>
 <section id="sheet" hidden>
   <div id="bg"></div>
-  <div class="top"><button id="close" aria-label="Back"></button><span></span><button id="words" aria-label="Lyrics"></button></div>
+  <div class="top"><button id="close" aria-label="Back"></button><span></span><button id="practice" aria-label="Practice"></button><button id="words" aria-label="Lyrics"></button></div>
   <div id="disc"><img id="art" alt=""></div>
   <h2 id="title" dir="auto"></h2><p id="artist" dir="auto"></p>
   <div class="row" id="extras"></div>
@@ -35,7 +35,10 @@
   <div class="row" id="controls"></div>
   <textarea id="lyrics" dir="auto" rows="12" placeholder="Paste your own lyrics here. They save as you type."></textarea>
   <pre id="lyricsText" class="none" hidden></pre>
-  <div id="songsheet" hidden>
+</section>
+<section id="practicePage" hidden>
+  <div class="top"><button id="pClose" aria-label="Back"></button><span id="pTitle" dir="auto"></span><button id="pPlay" aria-label="Play or pause"></button></div>
+  <div id="songsheet">
     <div class="sh-head"><button class="sh-tab" data-sh="chords">Chords</button><button class="sh-tab" data-sh="notes">Notes</button><button class="sh-tab" data-sh="tabs">Tabs</button></div>
     <div id="shTools" hidden></div>
     <div id="shKey" hidden><span>Transpose</span><button id="shDown">−</button><span id="shShift">0</span><button id="shUp">+</button></div>
@@ -46,6 +49,7 @@
 <audio id="audio"></audio>
 <script src="icons.js"></script>
 <script src="select.js"></script>
+<script src="lyrics.js"></script>
 <script src="mobile.js"></script>
 <script src="notes.js"></script>
 <script src="extras.js"></script>
